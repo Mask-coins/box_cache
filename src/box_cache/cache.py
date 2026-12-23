@@ -37,6 +37,8 @@ def put(project: str, key: str, data: bytes | str, *,
         attributes: dict[str, JSONValue] | None = None) -> None:
     """Append a version with optional JSON attributes; never overwrite history."""
     metadata.validate_project(project)
+    if project.startswith("."):
+        raise ValueError("Project names cannot start with a dot when saving")
     digest = metadata.key_hash(key)
     body, kind = metadata.encode(data)
     saved_attributes = metadata.copy_attributes(attributes)

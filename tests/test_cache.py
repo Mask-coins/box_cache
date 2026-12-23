@@ -127,6 +127,18 @@ class CacheTests(CacheTestCase):
         with self.assertWarns(CacheWarning):
             self.assertIsNone(get("project", "meta-missing"))
 
+    def test_dot_project_is_read_only_for_legacy_data(self):
+        put("old", "key", "history")
+        for path in self.cache.glob("old_*"):
+            if path.suffix == ".json":
+                value = json.loads(path.read_bytes())
+                value["project"] = ".old"
+                path.write_text(json.dumps(value), encoding="utf-8")
+            path.rename(path.with_name("." + path.name))
+        with self.assertRaises(ValueError):
+            put(".old", "key", "new")
+        self.assertEqual(get(".old", "key"), "history")
+
     def test_invalid_inputs_do_not_create_cache_versions(self):
         for project in ("", "a/b", "NUL", "COM1", "bad.", "bad ", "x\x00", "a" * 200):
             with self.assertRaises(ValueError):

@@ -7,7 +7,7 @@ from pathlib import Path
 from .exceptions import CacheError, ConfigurationError, warn
 from .metadata import reserved_component
 from .storage import (
-    MARKER_NAME, OWNER, is_reparse, json_bytes, publish,
+    LEGACY_MARKER_NAME, MARKER_NAME, OWNER, is_reparse, json_bytes, publish,
     replace_owned_json, require_windows, temporary,
 )
 
@@ -48,9 +48,17 @@ def _settings(path: Path) -> dict:
 def _validate_directory(directory: Path) -> None:
     if not directory.is_dir() or is_reparse(directory):
         raise ConfigurationError(f"Invalid cache directory: {directory}")
-    marker = _read(directory / MARKER_NAME)
+    current = directory / MARKER_NAME
+    legacy = directory / LEGACY_MARKER_NAME
+    migrate = os.path.lexists(legacy)
+    if migrate and os.path.lexists(current):
+        raise ConfigurationError(f"Conflicting cache markers: {legacy} and {current}")
+    marker = _read(legacy if migrate else current)
     if marker != OWNER or type(marker.get("format_version")) is not int:
         raise ConfigurationError(f"Foreign or unsupported cache directory: {directory}")
+    if migrate:
+        # Rename the lock file itself. Windows refuses an occupied destination.
+        publish(legacy, current)
 
 
 def load_config() -> dict:

@@ -10,7 +10,8 @@ import uuid
 
 from .exceptions import CacheBusyError, CacheError, CollisionError, warn
 
-MARKER_NAME = ".box_cache.json"
+MARKER_NAME = "box_cache_marker.json"
+LEGACY_MARKER_NAME = ".box_cache.json"
 LOG_NAME = "box_cache.log"
 OWNER = {"application": "box_cache", "format_version": 1}
 

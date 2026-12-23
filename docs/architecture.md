@@ -71,5 +71,5 @@ box_cache/
 ```
 
 キャッシュ保存先にサブディレクトリは作らない。一時ファイルや排他制御にファイルを使う場合も直下に置く。
-識別ファイルは `.box_cache.json`、ログは `box_cache.log`、一時ファイルは `.box_cache-<UUID>.tmp` とする。
+識別ファイルは `box_cache_marker.json`、ログは `box_cache.log`、一時ファイルは `.box_cache-<UUID>.tmp` とする。
 WindowsのOSロックは識別ファイルを使い、追加のロックディレクトリは作らない。

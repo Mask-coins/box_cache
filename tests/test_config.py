@@ -53,13 +53,51 @@ class ConfigurationTests(CacheTestCase):
 
     def test_corrupt_or_foreign_marker_is_rejected(self):
         self.setup_cache()
-        marker = self.cache / ".box_cache.json"
+        marker = self.cache / "box_cache_marker.json"
         for content in (b"{broken", b'{"application":"other"}',
                         b'{"application":"box_cache","format_version":true}'):
             marker.write_bytes(content)
             with self.assertWarns(CacheWarning), self.assertRaises(ConfigurationError):
                 load_config()
             self.assertEqual(marker.read_bytes(), content)
+
+    def test_first_read_migrates_legacy_marker_and_preserves_history(self):
+        from box_cache import get_with_attributes, put
+        self.setup_cache()
+        current = self.cache / "box_cache_marker.json"
+        legacy = self.cache / ".box_cache.json"
+        with self.clock():
+            put("web", "url", "old")
+        with self.clock(1):
+            put("web", "url", "new", attributes={"status": 200})
+        before = {p.name: p.read_bytes() for p in self.cache.iterdir()}
+        current.rename(legacy)
+        self.assertEqual(get_with_attributes("web", "url"), ("new", {"status": 200}))
+        load_config()
+        self.assertEqual(before, {p.name: p.read_bytes() for p in self.cache.iterdir()})
+
+    def test_configure_migrates_legacy_directory(self):
+        self.cache.mkdir()
+        legacy = self.cache / ".box_cache.json"
+        legacy.write_bytes(b'{"application":"box_cache","format_version":1}')
+        self.setup_cache()
+        self.assertFalse(legacy.exists())
+        self.assertTrue((self.cache / "box_cache_marker.json").is_file())
+
+    def test_invalid_or_conflicting_markers_are_preserved(self):
+        self.setup_cache()
+        current = self.cache / "box_cache_marker.json"
+        legacy = self.cache / ".box_cache.json"
+        valid = current.read_bytes()
+        current.unlink()
+        for content in (b"{", b"{}", b'{"application":"box_cache","format_version":2}', valid):
+            legacy.write_bytes(content)
+            if content == valid:
+                current.write_bytes(valid)
+            before = {p.name: p.read_bytes() for p in self.cache.iterdir()}
+            with self.assertWarns(CacheWarning), self.assertRaises(ConfigurationError):
+                load_config()
+            self.assertEqual(before, {p.name: p.read_bytes() for p in self.cache.iterdir()})
 
     def test_cli_configure_and_show(self):
         with patch("builtins.print") as output:
